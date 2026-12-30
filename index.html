@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="在浏览器内预览本机视频和图片，调整镜头顺序，记录分镜备注，导入与导出分镜项目。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'self'; media-src blob:; img-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#111214">
+<title>分镜工作台 · INFINITY STUDIO</title>
+<style>
+:root{color-scheme:dark;--bg:#111214;--card:#1a1b1e;--line:#303236;--muted:#a7a9b0;--accent:#ff9b58;--ink:#f5f5f4;font:14px/1.5 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink)}
+.wrap{width:min(1456px,94vw);margin-inline:auto}
+svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7}
+button,input,textarea{font:inherit;color:inherit}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line);background:#222428;border-radius:7px;min-height:36px;padding:0 13px;white-space:nowrap;cursor:pointer;font-size:13px;font-weight:500;transition:background .15s,border-color .15s}
+button:enabled:hover{background:#323439;border-color:#52555b}
+button:disabled{opacity:.42;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{border-bottom:1px solid var(--line)}
+.bar,.brand,.actions,.heading,.project,.projectName,.transport,.switcher,.sectionTitle,h1,h2,.sourceRow{display:flex;align-items:center}
+.bar,.heading,.sectionTitle{justify-content:space-between;gap:12px}
+.bar{min-height:66px}
+.brand{gap:11px;font-size:16px;font-weight:750;letter-spacing:1.4px}
+.brand svg{width:40px;height:26px;color:var(--accent);stroke-width:4.1}
+.brand b{font-weight:400;color:#c1c2c5}
+.actions{gap:9px}
+#import{background:transparent;border-color:transparent}
+#import:hover{background:var(--card)}
+.heading{padding:22px 0 18px}
+.project{min-width:0;gap:20px;flex-wrap:wrap}
+.projectName{gap:7px;min-width:0;max-width:100%;cursor:text}
+.projectName svg{color:var(--muted);width:15px}
+#title{background:none;font-weight:650;font-size:24px;line-height:1.4;border:0;padding:0;min-width:4em;width:10em;field-sizing:content;max-width:min(40vw,600px);border-radius:3px;text-overflow:ellipsis}
+@supports (field-sizing:content){#title{width:auto}}
+#saved{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:7px}
+#saved:before{content:"";width:6px;height:6px;border-radius:50%;background:#85cfad}
+#saved.warning:before{background:var(--accent)}
+.primary{background:var(--accent);color:#241609;border:0;min-height:40px;padding:0 18px;font-weight:650;font-size:14px}
+.primary:enabled:hover{background:#ffb684}
+.desk{display:grid;grid-template-columns:minmax(0,1fr) clamp(310px,26vw,380px);gap:16px;grid-template-areas:"monitor inspector" "sequence sequence"}
+.panel,#monitor{border-radius:12px;border:1px solid var(--line);background:var(--card);min-width:0}
+#monitor{grid-area:monitor;display:flex;flex-direction:column;overflow:hidden}
+#stage{background:#090a0b;position:relative;isolation:isolate;width:100%;aspect-ratio:16/9;max-height:58vh;flex:auto;min-height:305px;display:grid;place-items:center}
+#stage iframe,#stage img,#stage video{display:block;width:100%;height:100%;position:absolute;inset:0;border:0;object-fit:contain}
+.transport{display:grid;grid-template-columns:1fr auto 1fr;padding:5px 12px;min-height:46px;border-top:1px solid var(--line)}
+#kind{font-size:12px;color:#c3c5c9;padding-left:5px}
+.switcher{gap:6px}
+#pos,.num,#count{font:500 13px/1.5 Consolas,"SFMono-Regular",monospace;font-variant-numeric:tabular-nums}
+#pos{min-width:70px;text-align:center;white-space:nowrap}
+#expand{justify-self:end}
+.transport button,#remove{border:0;background:transparent;width:36px;padding:0;color:#d8d9dc}
+.transport button:hover,#remove:hover{background:#303237}
+#remove:hover{color:#ff9488}
+.locked{overflow:hidden}
+#monitor.large{position:fixed;inset:0;z-index:10;border:0;border-radius:0}
+.large #stage{min-height:0;flex:1;max-height:none;aspect-ratio:auto}
+.placeholder{display:flex;flex-direction:column;gap:9px;align-items:center;max-width:85%;text-align:center;min-width:0}
+.placeholder>svg{width:30px;height:30px;color:var(--muted)}
+.placeholder span{font-size:12px;color:var(--muted);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inspector{grid-area:inspector;padding:15px 20px;display:flex;flex-direction:column}
+#editor{flex:1;display:flex;flex-direction:column;gap:16px}
+h1,h2{font-size:16px;font-weight:600;gap:9px;margin:0}
+h1 svg{color:var(--accent);width:20px;height:20px}
+#editor label{color:var(--muted);font-size:13px;display:flex;flex-direction:column;gap:8px}
+#name,#notes{background:#131416;border:1px solid var(--line);border-radius:7px;padding:10px 12px;display:block;width:100%;font-size:14px;color:var(--ink)}
+#name:focus,#notes:focus{border-color:var(--accent);outline:none}
+.note,#notes{flex:1}
+#notes{min-height:110px;resize:none;line-height:1.8}
+#empty{color:var(--muted);margin:auto}
+.sourceRow{gap:8px;border-top:1px solid var(--line);padding-top:10px;color:var(--muted);font-size:12px}
+#source{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#replace,#demo{border:none;background:none;color:var(--accent);padding:0 5px}
+#replace:hover,#demo:hover{text-decoration:underline}
+.sequence{grid-area:sequence;padding:15px 20px 12px}
+#count{color:var(--muted);font-size:13px}
+.sequence .actions button{background:transparent;min-height:32px;padding:0 10px;gap:4px}
+.sequence .actions button:enabled:hover{background:#2c2e31}
+.sequence .actions svg{width:15px}
+#track{position:relative;display:flex;gap:12px;overflow-x:auto;padding:14px 2px 7px;scrollbar-width:thin;scrollbar-color:#53565b transparent}
+.tile,.newTile{width:clamp(142px,12.5vw,188px);flex:none;display:flex;flex-direction:column;align-items:stretch;padding:0;background:none;border:0;border-radius:6px;text-align:left}
+.tile:enabled:hover{background:transparent}
+.cover{width:100%;aspect-ratio:16/8.6;position:relative;display:grid;place-items:center;overflow:hidden;background:#24272a;color:#93979e;border-radius:6px}
+.cover:after{content:"";position:absolute;inset:0;border-radius:inherit;border:1px solid #ffffff14}
+.tile:hover .cover:after{border-color:#96999e}
+.tile[aria-pressed=true] .cover:after{border:2px solid var(--accent)}
+.tile[aria-pressed=true] .caption{color:var(--accent)}
+.cover img,.cover svg[viewBox]{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;stroke:none}
+.cover>svg:not([viewBox]){height:27px;width:27px}
+.num,.flag{position:absolute;top:6px;left:6px;border-radius:4px;line-height:18px;font-size:11px;padding:0 6px;background:#090b0dd9;color:white}
+.flag{inset:auto 6px 6px auto;color:#ffc397}
+.caption{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px;color:#dedfe2;font-size:13px}
+.newTile{border:1px dashed #484a50;align-items:center;color:var(--muted);gap:6px;aspect-ratio:16/8.6;align-self:flex-start}
+#demo{font-size:12px}
+footer{padding:15px 0 24px;color:var(--muted);font-size:12px;line-height:1.9}
+#toast{position:fixed;z-index:30;bottom:28px;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;background:#f0efeb;color:#161719;border-radius:8px;padding:12px 18px;box-shadow:0 5px 20px #0006}
+@media(max-width:940px){
+  .desk{grid-template-columns:minmax(0,1fr);grid-template-areas:"monitor" "sequence" "inspector";gap:12px}
+  #stage{min-height:0;max-height:none}
+  #editor{gap:12px}
+  #notes{min-height:135px}
+  .sequence,.inspector{padding:12px 16px}
+}
+@media(max-width:640px){
+  .wrap{width:calc(100% - 28px)}
+  .bar{min-height:58px;gap:4px}
+  .brand{font-size:11px;line-height:1.2;gap:6px;letter-spacing:1px}
+  .brand b{display:block}
+  .brand svg{width:30px}
+  .actions{gap:4px}
+  .bar button{font-size:12px;padding:0 8px;min-height:38px}
+  .bar button svg{display:none}
+  .heading{padding:15px 0;gap:6px}
+  .project{align-items:flex-start;flex-direction:column;gap:3px}
+  #title{font-size:20px;max-width:48vw}
+  #saved{font-size:11px}
+  .primary{padding:0 12px;gap:4px}
+  .sequence,.inspector{padding:10px 12px}
+  .transport{padding:2px 6px;min-height:42px}
+  .switcher{gap:0}
+  #pos{min-width:60px;font-size:12px}
+  #kind{font-size:11px}
+  #track{padding:10px 2px 4px;gap:9px}
+  .tile,.newTile{width:124px}
+  .sourceRow{min-width:0}
+  .inspector{min-width:0}
+  .sequence .actions button{min-height:36px}
+  h1,h2{font-size:15px}
+  #name,#notes{font-size:16px}
+  .placeholder{gap:5px}
+  .placeholder>svg{display:none}
+  #stage{min-height:144px}
+  .large #stage{min-height:0}
+  footer{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+<symbol id="i-add" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+<symbol id="i-in" viewBox="0 0 24 24"><path d="M4 14v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5M12 15V4m-5 6 5 5 5-5"/></symbol>
+<symbol id="i-out" viewBox="0 0 24 24"><path d="M4 14v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5M12 15V4m-5 5 5-5 5 5"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="m4 16 12-12q1-1 2 0l2 2q1 1 0 2L8 20l-5 1zM14 6l4 4"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></symbol>
+<symbol id="i-expand" viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5M3 15v5h6m6 0h6v-5"/></symbol>
+<symbol id="i-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4m10 0h4M3 15h4m10 0h4"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 5-6 4 5"/></symbol>
+<symbol id="i-shots" viewBox="0 0 24 24"><path d="M3 8h18v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM3 8l-1-3 18-3 1 3zM8 4l-2 3m9-4-2 3"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H5v20h14V7zM14 2v6h5m-10 5h6m-6 4h4"/></symbol>
+</svg>
+<header>
+  <div class="wrap bar">
+    <div class="brand">
+      <svg viewBox="0 0 48 26" aria-hidden="true"><path d="M24 13C18 5 16 3 11 3a10 10 0 0 0 0 20C20 23 27 3 37 3a10 10 0 0 1 0 20c-4 0-6-2-9-5"/></svg>
+      <span>INFINITY <b>STUDIO</b></span>
+    </div>
+    <div class="actions">
+      <button id="import"><svg aria-hidden="true"><use href="#i-in"/></svg>导入项目</button>
+      <button id="export"><svg aria-hidden="true"><use href="#i-out"/></svg>导出 JSON</button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="heading">
+    <div class="project">
+      <label class="projectName"><input aria-label="项目名称" id="title" maxlength="100" placeholder="未命名分镜" autocomplete="off"><svg aria-hidden="true"><use href="#i-edit"/></svg></label>
+      <span id="saved" role="status"></span>
+    </div>
+    <button class="primary" id="add"><svg aria-hidden="true"><use href="#i-add"/></svg>导入媒体</button>
+  </div>
+  <div class="desk">
+    <section id="monitor" aria-label="画面预览">
+      <div id="stage"></div>
+      <div class="transport">
+        <span id="kind"></span>
+        <div class="switcher">
+          <button id="prev" aria-label="上一镜" title="上一镜"><svg aria-hidden="true"><use href="#i-left"/></svg></button>
+          <output id="pos"></output>
+          <button id="next" aria-label="下一镜" title="下一镜"><svg aria-hidden="true"><use href="#i-right"/></svg></button>
+        </div>
+        <button id="expand" aria-label="放大预览" title="放大预览" aria-pressed="false"><svg aria-hidden="true"><use href="#i-expand"/></svg></button>
+      </div>
+    </section>
+    <section class="inspector panel" aria-label="当前镜头">
+      <div id="editor">
+        <div class="sectionTitle"><h1><svg aria-hidden="true"><use href="#i-shots"/></svg>镜头详情</h1><button id="remove" aria-label="移除镜头" title="移除镜头"><svg aria-hidden="true"><use href="#i-trash"/></svg></button></div>
+        <label>镜头名称<input id="name" maxlength="120" autocomplete="off"></label>
+        <label class="note">分镜备注<textarea id="notes" maxlength="4000" placeholder="记录景别、运镜或剪辑想法…"></textarea></label>
+        <div class="sourceRow"><svg aria-hidden="true"><use href="#i-film"/></svg><span id="source" dir="auto"></span><button id="replace"></button></div>
+      </div>
+      <p id="empty" hidden>导入媒体或添加空镜头后，在这里写下分镜备注。</p>
+    </section>
+    <section class="sequence panel" aria-label="分镜排序">
+      <div class="sectionTitle">
+        <h2>分镜序列 <span id="count"></span></h2>
+        <div class="actions">
+          <button id="earlier"><svg aria-hidden="true"><use href="#i-left"/></svg>前移</button>
+          <button id="later">后移<svg aria-hidden="true"><use href="#i-right"/></svg></button>
+        </div>
+      </div>
+      <div id="track"></div>
+      <button id="demo" hidden>添加内置样稿</button>
+    </section>
+  </div>
+  <footer>媒体仅在本机预览，不会上传。草稿和 JSON 只保留文字、排序与文件名，刷新或导入后需重新选择媒体。</footer>
+</main>
+<input hidden type="file" id="files" multiple accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm,video/quicktime,video/ogg,.mov">
+<input hidden type="file" id="replaceFile" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm,video/quicktime,video/ogg,.mov">
+<input hidden type="file" id="json" accept=".json,application/json">
+<div role="status" id="toast" hidden></div>
+<template id="poster">
+  <svg viewBox="0 0 240 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#1a3747"/><stop offset=".72" stop-color="#65919b"/><stop offset="1" stop-color="#122e3e"/></linearGradient>
+      <linearGradient id="floor" x2="0" y2="1"><stop stop-color="#46727a"/><stop offset="1" stop-color="#091421"/></linearGradient>
+      <pattern id="rain" width="17" height="21" patternUnits="userSpaceOnUse"><path d="M8 3 6 12M15 10l-2 6M3 17l-1 5" stroke="#cbdeda" opacity=".4" stroke-width=".7"/></pattern>
+    </defs>
+    <path fill="url(#sky)" d="M0 0h240v120H0z"/>
+    <path fill="#142434" d="M0 59h21v-8h10v9h15V47h14v18h18v-9h28v10h40v15H0z"/>
+    <path fill="url(#floor)" d="M0 75h240v45H0z"/>
+    <path fill="#071825" d="M240 0H64l36 23 140 26zM240 45l-129 14v3l129-10zM202 30h9v64h-9zM165 43h5v42h-5zM142 52h3v28h-3z"/>
+    <path fill="#ffdf99" d="M108 22l103 18-4 4-97-20zM206 54l34-3v3l-34 2zM166 59l28-3v2l-28 2z"/>
+    <path fill="#e0a35b" d="M108 75l72 45h-11zM202 94l10 26h-19z"/>
+    <path fill="#071622" d="M92 76 0 101v9zM99 76 27 120h19z"/>
+    <path fill="url(#rain)" d="M0 0h240v120H0z"/>
+  </svg>
+</template>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const key = 'infinity.studio.shotboard.v1:' + location.pathname;
+const limit = 200, maxJSON = 8 * 1024 * 1024;
+const media = new Map();
+const sample = () => ({name:'雨中站台',kind:'sample',file:'',notes:'远景 · 固定机位\n\n先留出一段空镜，让视线沿站台延伸。留意雨幕里远处灯光的变化。'});
+const blank = () => ({name:'',kind:'blank',file:'',notes:''});
+let project = {version:1,title:'雨中站台',shots:[sample()]};
+let index = 0, saveBlocked = false, flashTimer;
+const current = () => project.shots[index];
+const num = n => String(n).padStart(2,'0');
+const label = (s,i) => s.name.trim() || '镜头 ' + num(i+1);
+const kindName = {image:'图片',video:'视频',sample:'内置样稿',blank:'空镜头'};
+function validText(value,max){
+  return typeof value === 'string' && value.length <= max && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value);
+}
+function parseProject(raw){
+  const p = JSON.parse(raw);
+  if(!p || p.version !== 1 || !validText(p.title,100) || /[\r\n]/.test(p.title) ||
+      !Array.isArray(p.shots) || p.shots.length > limit) throw Error();
+  const shots = p.shots.map(s => {
+    if(!s || !validText(s.name,120) || /[\r\n]/.test(s.name) || !validText(s.notes,4000) ||
+        !validText(s.file,300) || /[\\/\r\n]/.test(s.file) ||
+        !['image','video','sample','blank'].includes(s.kind) ||
+        Boolean(s.file) !== ['image','video'].includes(s.kind)) throw Error();
+    return {name:s.name,kind:s.kind,file:s.file,notes:s.notes};
+  });
+  return {version:1,title:p.title,shots};
+}
+function notify(message){
+  clearTimeout(flashTimer);
+  $('toast').textContent = message;
+  $('toast').hidden = false;
+  flashTimer = setTimeout(()=> $('toast').hidden = true,4300);
+}
+function saved(message,warning=false){
+  $('saved').textContent = message;
+  $('saved').classList.toggle('warning',warning);
+}
+function save(){
+  if(saveBlocked) return;
+  try {
+    localStorage.setItem(key, JSON.stringify(project));
+    saved('已保存到本机');
+  } catch {
+    saved('未能保存，请导出 JSON',true);
+  }
+}
+function restore(){
+  let raw;
+  try {raw = localStorage.getItem(key)} catch {saved('存储不可用，请导出 JSON',true);return}
+  if(raw === null){save();return}
+  try {project = parseProject(raw);saved('已从本机恢复')}
+  catch {saveBlocked = true;saved('旧草稿无法读取，已暂停保存',true);notify('请先导出当前编辑。导入有效项目后可恢复自动保存。')}
+}
+function download(){
+  const blob = new Blob([JSON.stringify(project,null,2)],{type:'application/json'});
+  const a = document.createElement('a');
+  a.download = (project.title.trim().replace(/[\\/:*?"<>|\u202a-\u202e\u2066-\u2069]/g,'_') || '分镜') + '.json';
+  a.href = URL.createObjectURL(blob);
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+async function readProject(file){
+  if(!file) return;
+  if(file.size > maxJSON){notify('项目文件超过 8 MB，未导入。');return}
+  let next;
+  try {next = parseProject(await file.text())}
+  catch {notify('分镜 JSON 格式不符或超过 200 个镜头，原项目未更改。');return}
+  if(!confirm('用导入的 ' + next.shots.length + ' 个镜头替换当前项目和本机草稿？\n如需保留，请先取消并导出。导入后需重新选择本机媒体。')) return;
+  project.shots.forEach(release);
+  project = next;
+  saveBlocked = false;
+  index = 0;
+  save();
+  render();
+  notify('已导入分镜。标记为“待重选”的镜头需要重新选择媒体。');
+}
+function release(s){
+  const url = media.get(s);
+  if(url) URL.revokeObjectURL(url);
+  media.delete(s);
+}
+const formats = {
+  'image/png':'image','image/jpeg':'image','image/gif':'image','image/webp':'image','image/avif':'image',
+  'video/mp4':'video','video/webm':'video','video/quicktime':'video','video/ogg':'video'
+};
+function identify(file){
+  if(!file.size || !validText(file.name,300) || /[\\/\r\n]/.test(file.name)) return null;
+  if(Object.hasOwn(formats,file.type)) return formats[file.type];
+  if(file.type) return null;
+  if(/\.(png|jpe?g|gif|webp|avif)$/i.test(file.name)) return 'image';
+  if(/\.(mp4|webm|mov|ogv)$/i.test(file.name)) return 'video';
+  return null;
+}
+function attach(s,file){
+  const url = URL.createObjectURL(file);
+  release(s);
+  media.set(s,url);
+  s.file = file.name;
+  s.kind = identify(file);
+  if(!s.name.trim()) s.name = file.name.replace(/\.[^.]+$/,'').slice(0,120);
+}
+function addFiles(files){
+  const start = project.shots.length;
+  for(const file of files){
+    if(project.shots.length >= limit) break;
+    if(!identify(file)) continue;
+    const shot = blank();
+    attach(shot,file);
+    project.shots.push(shot);
+  }
+  const added = project.shots.length - start;
+  if(added){index = start;save();render()}
+  if(added < files.length) notify('已加入 ' + added + ' 个镜头，其余文件格式不支持、为空或超出 200 个镜头上限。');
+}
+function node(tag,cls,content){
+  const el = document.createElement(tag);
+  if(cls) el.className = cls;
+  if(content !== undefined) el.textContent = content;
+  return el;
+}
+function icon(id){
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns,'svg');
+  const use = document.createElementNS(ns,'use');
+  svg.setAttribute('aria-hidden','true');
+  use.setAttribute('href','#i-'+id);
+  svg.append(use);
+  return svg;
+}
+function needsFile(s){return (s.kind === 'image'||s.kind === 'video') && !media.has(s)}
+function preview(s){
+  const stage = $('stage');
+  stage.replaceChildren();
+  if(s?.kind === 'sample'){
+    const frame = node('iframe');
+    frame.title = '雨中站台 · 内置样稿';
+    frame.setAttribute('sandbox','allow-scripts');
+    frame.setAttribute('allow',"autoplay 'none'; microphone 'none'; camera 'none'");
+    frame.referrerPolicy = 'no-referrer';
+    frame.src = './rain-platform.html';
+    stage.append(frame);
+  } else if(s && media.has(s)){
+    const el = node(s.kind === 'video' ? 'video':'img');
+    if(s.kind === 'video'){
+      el.controls = true;
+      el.muted = true;
+      el.playsInline = true;
+      el.preload = 'metadata';
+    } else el.alt = s.file;
+    el.onerror = ()=>{
+      if(el.parentNode === stage) placeholder('无法预览此文件','请检查格式或更换浏览器支持的媒体。','更换媒体',()=> $('replaceFile').click());
+    };
+    el.src = media.get(s);
+    stage.append(el);
+  } else if(s && needsFile(s)){
+    placeholder('请重新选择本机媒体',s.file,'重新选择',()=> $('replaceFile').click());
+  } else {
+    placeholder(s ? '这个镜头还没有画面' : '从第一张分镜开始','支持本机图片和视频',s?'选择媒体':'导入媒体',()=> $(s?'replaceFile':'files').click());
+  }
+}
+function placeholder(title,detail,action,handler){
+  const box = node('div','placeholder');
+  const button = node('button','',action);
+  button.onclick = handler;
+  box.append(icon('image'),node('strong','',title),node('span','',detail),button);
+  $('stage').replaceChildren(box);
+}
+function renderStrip(){
+  const track = $('track');
+  track.replaceChildren();
+  project.shots.forEach((s,i)=>{
+    const tile = node('button','tile');
+    tile.setAttribute('aria-pressed',String(i === index));
+    const cover = node('span','cover');
+    if(s.kind === 'sample'){
+      cover.append($('poster').content.cloneNode(true));
+    } else if(s.kind === 'image' && media.has(s)){
+      const img = node('img');
+      img.alt = '';
+      img.loading = 'lazy';
+      img.src = media.get(s);
+      img.onerror = ()=>img.replaceWith(icon('image'));
+      cover.append(img);
+    } else {
+      cover.append(icon(s.kind === 'video'?'film':s.kind === 'image'?'image':'file'));
+    }
+    cover.append(node('span','num',num(i+1)));
+    if(needsFile(s)) cover.append(node('span','flag','待重选'));
+    const name = node('span','caption',label(s,i));
+    name.dir = 'auto';
+    tile.append(cover,name);
+    tile.onclick = () => select(i,true);
+    track.append(tile);
+  });
+  const add = node('button','newTile');
+  add.append(icon('add'),node('span','','添加空镜头'));
+  add.disabled = project.shots.length >= limit;
+  add.onclick = () => {
+    project.shots.push(blank());
+    index = project.shots.length-1;
+    save();render();$('name').focus();
+  };
+  track.append(add);
+  const chosen = track.children[index];
+  if(chosen.offsetLeft < track.scrollLeft) track.scrollLeft = chosen.offsetLeft;
+  else if(chosen.offsetLeft+chosen.offsetWidth > track.clientWidth+track.scrollLeft)
+    track.scrollLeft = chosen.offsetLeft + chosen.offsetWidth - track.clientWidth;
+}
+function render(keepPreview=false){
+  const s = current(), count = project.shots.length;
+  $('title').value = project.title;
+  $('count').textContent = count;
+  $('pos').textContent = num(s?index+1:0) + ' / ' + num(count);
+  $('prev').disabled = $('earlier').disabled = !index;
+  $('next').disabled = $('later').disabled = index >= count-1;
+  $('editor').hidden = !s;
+  $('empty').hidden = !!s;
+  $('demo').hidden = project.shots.some(x=>x.kind === 'sample') || count >= limit;
+  $('kind').textContent = !s ? '无镜头' : needsFile(s) ? '待重选' : kindName[s.kind];
+  $('name').value = s?.name || '';
+  $('name').placeholder = '镜头 ' + num(index+1);
+  $('notes').value = s?.notes || '';
+  $('source').textContent = s?.file || (s?.kind === 'sample'?'内置样稿 · 雨中站台':'暂无媒体');
+  $('replace').textContent = !s || s.kind === 'blank'?'选择媒体':needsFile(s)?'重新选择':'更换媒体';
+  if(!keepPreview) preview(s);
+  renderStrip();
+}
+function select(i,focus=false){
+  if(!project.shots[i]) return;
+  const same = index === i;
+  index = i;
+  render(same);
+  if(focus) $('track').children[i].focus({preventScroll:true});
+}
+function move(step){
+  const target = index + step;
+  if(!project.shots[target]) return;
+  const s = project.shots.splice(index,1)[0];
+  project.shots.splice(target,0,s);
+  index = target;
+  save();render(true);
+}
+$('prev').onclick = ()=>select(index-1);
+$('next').onclick = ()=>select(index+1);
+$('earlier').onclick = ()=>move(-1);
+$('later').onclick = ()=>move(1);
+$('track').onkeydown = e=>{
+  if(!['ArrowLeft','ArrowRight'].includes(e.key)) return;
+  e.preventDefault();
+  const i = Array.from($('track').children).indexOf(e.target);
+  select(i + (e.key === 'ArrowLeft'?-1:1),true);
+};
+$('remove').onclick = ()=>{
+  if(!current() || !confirm('从分镜移除此镜头和备注？本机原文件不会删除。')) return;
+  release(current());
+  project.shots.splice(index,1);
+  index = Math.max(0,Math.min(index,project.shots.length-1));
+  save();render();
+};
+$('title').oninput = e=>{project.title = e.target.value;save()};
+$('name').oninput = e=>{
+  current().name = e.target.value;
+  $('track').children[index].lastElementChild.textContent = label(current(),index);
+  save();
+};
+$('notes').oninput = e=>{current().notes = e.target.value;save()};
+$('demo').onclick = ()=>{
+  index = project.shots.push(sample())-1;
+  save();render();
+};
+$('export').onclick = download;
+$('import').onclick = ()=>$('json').click();
+$('add').onclick = ()=>$('files').click();
+$('replace').onclick = ()=>$('replaceFile').click();
+$('json').onchange = e=>{readProject(e.target.files[0]);e.target.value = ''};
+$('files').onchange = e=>{addFiles(Array.from(e.target.files));e.target.value = ''};
+$('replaceFile').onchange = e=>{
+  const f = e.target.files[0], s = current();
+  e.target.value = '';
+  if(!s || !f) return;
+  if(!identify(f)){notify('文件为空或格式不支持。');return}
+  if(s.file && s.file !== f.name && !confirm('文件名与原媒体不同。仍要替换并保留备注吗？')) return;
+  attach(s,f);save();render();
+};
+$('expand').onclick = ()=>{
+  const large = $('monitor').classList.toggle('large');
+  document.body.classList.toggle('locked',large);
+  $('expand').setAttribute('aria-pressed',String(large));
+  $('expand').title = large?'退出大图':'放大预览';
+  $('expand').setAttribute('aria-label',$('expand').title);
+  $('editor').closest('section').inert = large;
+  $('track').closest('section').inert = large;
+  document.querySelector('header').inert = large;
+  document.querySelector('.heading').inert = large;
+};
+document.addEventListener('keydown',e=>{
+  if(e.key === 'Escape' && $('monitor').classList.contains('large')) $('expand').click();
+});
+document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files')) e.preventDefault()});
+document.addEventListener('drop',e=>{
+  e.preventDefault();
+  if($('monitor').classList.contains('large')) $('expand').click();
+  if(e.dataTransfer.files.length) addFiles(Array.from(e.dataTransfer.files));
+});
+restore();
+render();
+</script>
+</body>
+</html>
